@@ -14,6 +14,7 @@ import (
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jasonli0226/jas-agent/core"
 	"golang.org/x/term"
@@ -104,7 +105,9 @@ func New(b Backend, o Options) *Model {
 // Run runs the chat on in/out until the user quits or ctx ends.
 func Run(ctx context.Context, b Backend, o Options, in io.Reader, out io.Writer) error {
 	m := New(b, o)
-	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out))
+	// Init can print the banner before Bubble Tea sends ColorProfileMsg.
+	m.colors = colorprofile.Detect(out, os.Environ())
+	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out), tea.WithColorProfile(m.colors))
 	m.send, m.out = p.Send, out
 	// Init prints the banner before the first WindowSizeMsg arrives.
 	if f, ok := out.(*os.File); ok {
@@ -134,6 +137,8 @@ func (m *Model) setWidth(w int) {
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.ColorProfileMsg:
+		m.colors = msg.Profile
 	case tea.WindowSizeMsg:
 		m.height = msg.Height
 		m.setWidth(msg.Width)
@@ -478,6 +483,17 @@ func (m *Model) print(blocks ...string) tea.Cmd {
 // Println is in flight at a time; it acknowledges itself with printedMsg and
 // the next batch goes out then, which keeps blocks in order.
 func (m *Model) emit(blocks ...string) tea.Cmd {
+	// Println bypasses the renderer that adapts the live view to the
+	// terminal. Convert only the display copy, leaving the transcript intact.
+	if m.colors != colorprofile.Unknown && m.colors != colorprofile.TrueColor {
+		blocks = slices.Clone(blocks)
+		for i, block := range blocks {
+			var buf strings.Builder
+			w := colorprofile.Writer{Forward: &buf, Profile: m.colors}
+			_, _ = w.WriteString(block)
+			blocks[i] = buf.String()
+		}
+	}
 	m.screen = append(m.screen, blocks...)
 	m.outbox = append(m.outbox, blocks...)
 	return m.flush()
