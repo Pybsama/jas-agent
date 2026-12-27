@@ -125,3 +125,55 @@ func kindsIn(s string) []string {
 	}
 	return ks
 }
+
+func TestRedact_URLPassword(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"postgres://app:hunter2@db:5432/x", "postgres://app:[REDACTED:url_password]@db:5432/x"},
+		{"see https://u:p:q@h/x", "see https://u:[REDACTED:url_password]@h/x"},
+		{"redis://:pw12@cache:6379", "redis://:[REDACTED:url_password]@cache:6379"},
+		{"ssh://git@github.com/o/r", "ssh://git@github.com/o/r"},
+		{"git@github.com:org/repo", "git@github.com:org/repo"},
+		{"http://host:8080/path", "http://host:8080/path"},
+		{"http://host:8080/path@x", "http://host:8080/path@x"},
+	}
+	r := &Redactor{}
+	for _, c := range cases {
+		assert.Eq(t, r.Redact(c.in), c.want)
+	}
+}
+
+func TestRedact_Idempotent(t *testing.T) {
+	r := &Redactor{Exact: []string{"s3cr3tvalue"}}
+	for _, in := range []string{
+		"postgres://app:hunter2@db:5432/x",
+		"see https://u:p:q@h/x a s3cr3tvalue b",
+		"token=sk-proj-AbCdEfGhIjKlMnOpQrStUvWx12345",
+		"api_key=Zq8xLp3QWn5vXk2bRt9m",
+	} {
+		once := r.Redact(in)
+		assert.Eq(t, r.Redact(once), once)
+	}
+}
+
+func TestRedact_URLPasswordLeavesJSONAndPlaceholders(t *testing.T) {
+	r := &Redactor{}
+	for _, in := range []string{
+		`{"url":"https://example.com","email":"bob@example.com"}`,
+		`{"homepage":"http://localhost:3000","author":"x@y.com"}`,
+		`fmt.Sprintf("postgres://%s:%s@%s/%s", u, p, h, d)`,
+		`f"mysql://{user}:{password}@{host}/{db}"`,
+		`redis://:${REDIS_PASSWORD}@redis:6379`,
+		`redis://:$REDIS_PASSWORD@redis:6379`,
+		`postgres://user:<password>@host/db`,
+		`postgres://app:****@db/x`,
+		`postgres://app:xxxx@db/x`,
+		`postgres://postgres:postgres@db:5432/app`,
+	} {
+		assert.Eq(t, r.Redact(in), in)
+	}
+}
+
+func TestRedact_URLPasswordWithAt(t *testing.T) {
+	got := (&Redactor{}).Redact("dial postgres://app:p@ssw0rd@db/x failed")
+	assert.Eq(t, got, "dial postgres://app:[REDACTED:url_password]@db/x failed")
+}
