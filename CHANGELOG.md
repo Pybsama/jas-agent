@@ -3,6 +3,8 @@
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com).
 
 ## [Unreleased]
+### Fixed
+- Chat scrollback, including the banner and tool output, now respects `NO_COLOR=1` and the terminal's colour palette (#581). Thanks @Pybsama.
 
 ## [1.9.0] — 2026-12-27
 ### Added

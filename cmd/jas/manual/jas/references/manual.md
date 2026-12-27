@@ -887,6 +887,8 @@ settings file cannot be read or written (the message names the path), 130 on Ctr
 ## Chat
 
 The chat prints into your terminal's scrollback (no full-screen mode).
+The banner and transcript use your terminal's colour palette. Set
+`NO_COLOR=1` to disable colours and keep the role markers.
 Agent text wraps at 100 columns on wider terminals (the user prompt, tool
 rows and diffs stay full width); a fenced code block shows between dim rules,
 the opening one naming its language (`── go ───`), and an edit diff with more

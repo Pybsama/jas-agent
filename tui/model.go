@@ -6,6 +6,7 @@ import (
 
 	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // Model is the inline chat: a transcript printed into scrollback above a live
@@ -99,7 +100,8 @@ type Model struct {
 	taskPanel     bool       // Ctrl+T background-task panel open
 	height        int        // terminal rows; used to cap the expand panel
 
-	printed  []string // every block handed to tea.Println, in order
+	colors   colorprofile.Profile
+	printed  []string // original transcript blocks before terminal conversion
 	outbox   []string // blocks waiting for the in-flight print to finish
 	inflight []string // blocks of the in-flight print, until printedMsg
 	printing bool
